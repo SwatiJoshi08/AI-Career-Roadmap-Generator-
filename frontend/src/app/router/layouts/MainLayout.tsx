@@ -53,6 +53,12 @@ export const MainLayout: React.FC = () => {
         { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
         { name: 'Admin Console', href: '/admin', icon: Settings },
       ],
+      placement_officer: [
+        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { name: 'Students', href: '/placement/students', icon: Users },
+        { name: 'Reports', href: '/placement/reports', icon: Activity },
+        { name: 'Notifications', href: '/notifications', icon: Bell },
+      ],
     };
 
     const links = roleLinks[role] || [{ name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard }];

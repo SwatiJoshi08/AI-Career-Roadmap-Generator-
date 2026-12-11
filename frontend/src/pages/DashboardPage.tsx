@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../lib/auth/authStore';
+import { PlacementDashboardPage } from './placement/PlacementDashboardPage';
 import { dashboardApi } from '../features/acrg/api/dashboard.api';
 import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
@@ -71,6 +72,7 @@ export const DashboardPage: React.FC = () => {
       <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
       {role === 'student' && renderStudentDashboard()}
       {role === 'career_mentor' && renderMentorDashboard()}
+      {role === 'placement_officer' && <PlacementDashboardPage />}
       {role === 'placement_officer' && renderPlacementOfficerDashboard()}
       {role === 'career_content_admin' && renderAdminDashboard()}
     </div>

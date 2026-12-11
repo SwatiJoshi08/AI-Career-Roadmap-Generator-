@@ -9,6 +9,7 @@ import { AppError } from './common/errors';
 import authRoutes from './modules/auth/routes';
 import careerProfileRoutes from './modules/career-profile/routes';
 import careerGoalRoutes from './modules/goal-selection/routes';
+import placementRoutes from './modules/placement/routes';
 import skillRoutes from './modules/skill-inventory/routes';
 import gapAnalysisRoutes from './modules/gap-analysis/routes';
 import roadmapRoutes from './modules/roadmap-builder/routes';
@@ -96,6 +97,7 @@ app.use('/api/v1/acrg', onetRoutes);
 app.use('/api/v1/acrg', careerProfileRoutes);
 // ✅ Career Goal Routes (now after specific routes)
 app.use('/api/v1/acrg', careerGoalRoutes);
+app.use('/api/v1/acrg', placementRoutes);
 
 app.get('/api/v1/acrg/ai/health', async (_req: Request, res: Response, next: NextFunction) => {
   const { authMiddleware } = await import('./auth/authMiddleware');
@@ -146,16 +148,21 @@ app.get('/health', (_req: Request, res: Response) => {
 });
 
 // Global Error Handler
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
+  const requestId = (req.headers['x-request-id'] as string) || 'unknown';
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json(
-      errorResponse(err.code, err.message, err.details)
-    );
+    return res.status(err.statusCode).json({
+      data: null,
+      meta: { requestId, timestamp: new Date().toISOString() },
+      error: { code: err.code, message: err.message, details: err.details },
+    });
   }
-  console.error('[Unhandled Exception]:', err);
-  return res.status(500).json(
-    errorResponse('INTERNAL_SERVER_ERROR', 'An unexpected error occurred')
-  );
+  console.error(`[Unhandled Exception] requestId=${requestId}:`, err);
+  return res.status(500).json({
+    data: null,
+    meta: { requestId, timestamp: new Date().toISOString() },
+    error: { code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred' },
+  });
 });
 
 export default app;

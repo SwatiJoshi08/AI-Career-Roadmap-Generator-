@@ -36,6 +36,19 @@ export const NotificationsPage: React.FC = () => {
       navigate('/roadmap');
     } else if (notification.type === 'GAP_ANALYSIS_COMPLETED') {
       navigate('/gap-analysis');
+    } else if (
+      ['student_joined', 'roadmap_approved', 'student_stalled', 'student_placement_ready'].includes(
+        notification.type
+      ) &&
+      notification.relatedId
+    ) {
+      navigate(`/placement/students/${notification.relatedId}`);
+    } else if (
+      ['report_ready', 'report_failed', 'report_shared', 'share_link_expiring'].includes(
+        notification.type
+      )
+    ) {
+      navigate('/placement/reports');
     }
   };
 
