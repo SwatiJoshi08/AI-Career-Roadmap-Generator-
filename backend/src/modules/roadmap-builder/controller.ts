@@ -56,17 +56,22 @@ export const createRoadmap = async (req: Request, res: Response) => {
     // 5. Create RoadmapMilestone for each milestone in each phase
     let orderIndex = 0;
     for (const phase of phases) {
+      const resources = (phase.resources || [])
+        .filter((r: any) => r && (r.url || r.title))
+        .map((r: any) => ({
+          title: r.title || 'Resource',
+          url: r.url || '',
+          type: r.type || 'link',
+          linkStatus: 'unverified',
+        }));
+
       for (const milestone of (phase.milestones || [])) {
         await RoadmapMilestone.create({
           roadmapId: roadmap._id,
-          title: typeof milestone === 'string' ? milestone : (milestone.title || 'Milestone'),
-          description: milestone.description || '',
+          title: typeof milestone === 'string' ? milestone : (milestone?.title || 'Milestone'),
+          description: typeof milestone === 'string' ? '' : (milestone?.description || ''),
           orderIndex: orderIndex++,
-          resources: (phase.resources || []).map((r: any) => ({
-            url: r.url,
-            title: r.title,
-            linkStatus: 'unverified'
-          })),
+          resources,
           createdBy: userId,
           updatedBy: userId
         });
@@ -81,7 +86,7 @@ export const createRoadmap = async (req: Request, res: Response) => {
     return res.status(201).json(successResponse(roadmap, meta));
   } catch (e: any) {
     console.error('createRoadmap error:', e);
-    return errorResponse(res, 500, 'Internal server error');
+    return errorResponse(res, 500, e?.message || 'Failed to create roadmap');
   }
 };
 
