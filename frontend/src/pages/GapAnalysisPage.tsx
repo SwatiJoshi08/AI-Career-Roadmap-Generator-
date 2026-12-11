@@ -36,13 +36,22 @@ export const GapAnalysisPage: React.FC = () => {
 
   const { register, handleSubmit, formState: { isSubmitting }, reset } = useForm();
 
-  // Polling logic
+  const [pollingStartedAt, setPollingStartedAt] = useState<number | null>(null);
+
+  // Polling logic (up to 3 minutes)
   useInterval(() => {
     if (pollingId) {
+      if (pollingStartedAt && Date.now() - pollingStartedAt > 180000) {
+        setPollingId(null);
+        setPollingStartedAt(null);
+        showToast('Analysis timed out after 3 minutes. Please check back shortly.', 'error');
+        return;
+      }
       gapAnalysisApi.getStatus(pollingId).then((res) => {
         const status = res.data?.jobStatus;
         if (['completed', 'completed_with_fallback', 'failed'].includes(status)) {
           setPollingId(null);
+          setPollingStartedAt(null);
           queryClient.invalidateQueries({ queryKey: ['gapAnalyses'] });
           if (status === 'failed') {
             showToast('Analysis failed', 'error');
@@ -61,6 +70,7 @@ export const GapAnalysisPage: React.FC = () => {
       setIsModalOpen(false);
       reset();
       showToast('Analysis started...', 'info');
+      setPollingStartedAt(Date.now());
       setPollingId(res.data._id);
       queryClient.invalidateQueries({ queryKey: ['gapAnalyses'] });
     } catch (err: any) {
@@ -100,7 +110,31 @@ export const GapAnalysisPage: React.FC = () => {
       )}
 
       {!isLoading && analyses.length > 0 && !selectedAnalysisId && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-4">
+          {(() => {
+            const completed = analyses.filter((a: any) => a.aiResult?.gapClassification);
+            if (completed.length < 2) return null;
+            const skillCounts = new Map<string, number>();
+            completed.forEach((a: any) => {
+              const g = a.aiResult.gapClassification;
+              const skills = new Set<string>([
+                ...(g.already_relevant || []).map((s: any) => s.skill),
+                ...(g.transferable || []).map((s: any) => s.skill),
+                ...(g.skills_to_learn || []).map((s: any) => s.skill),
+              ]);
+              skills.forEach((s) => skillCounts.set(s, (skillCounts.get(s) || 0) + 1));
+            });
+            const shared = Array.from(skillCounts.entries())
+              .filter(([, count]) => count > 1)
+              .map(([skill]) => skill);
+            if (shared.length === 0) return null;
+            return (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 text-sm text-indigo-900">
+                <strong>Shared across your goals:</strong> {shared.join(', ')}
+              </div>
+            );
+          })()}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {analyses.map((analysis: any) => (
             <div 
               key={analysis._id} 
@@ -122,11 +156,13 @@ export const GapAnalysisPage: React.FC = () => {
               </h3>
               {['queued', 'processing'].includes(analysis.jobStatus) && (
                 <div className="mt-4 flex items-center text-sm text-blue-600 gap-2">
-                  <Activity className="w-4 h-4 animate-spin" /> Analyzing your profile...
+                  <Activity className="w-4 h-4 animate-spin shrink-0" />
+                  <span>Local AI is generating your roadmap, this can take 30 to 90 seconds...</span>
                 </div>
               )}
             </div>
           ))}
+          </div>
         </div>
       )}
 

@@ -57,9 +57,11 @@ async function retryWithGet(
   }
 }
 
+
 /**
  * Generates a fallback Google search URL for a resource name.
  */
 export function generateFallbackSearchUrl(resourceName: string): string {
-  return `https://www.google.com/search?q=search+google.com`;
+  return `https://www.google.com/search?q=${encodeURIComponent(resourceName)}`;
 }
+
