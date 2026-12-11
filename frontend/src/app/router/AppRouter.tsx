@@ -24,6 +24,10 @@ import { ReviewDetailPage } from '../../pages/mentor/ReviewDetailPage';
 import { StudentsPage } from '../../pages/mentor/StudentsPage';
 import { StudentDetailPage } from '../../pages/mentor/StudentDetailPage';
 import { ReviewHistoryPage } from '../../pages/mentor/ReviewHistoryPage';
+import { PlacementDashboardPage } from '../../pages/placement/PlacementDashboardPage';
+import { PlacementStudentsPage } from '../../pages/placement/PlacementStudentsPage';
+import { PlacementStudentDetailPage } from '../../pages/placement/PlacementStudentDetailPage';
+import { PlacementReportsPage } from '../../pages/placement/PlacementReportsPage';
 import { AdminConsolePage } from '../../pages/admin/AdminConsolePage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -86,6 +90,27 @@ export const AppRouter = () => {
           <Route path="/mentor/history" element={
             <RoleRoute allowedRoles={['career_mentor']}>
               <ReviewHistoryPage />
+            </RoleRoute>
+          } />
+
+          <Route path="/placement" element={
+            <RoleRoute allowedRoles={['placement_officer']}>
+              <PlacementDashboardPage />
+            </RoleRoute>
+          } />
+          <Route path="/placement/students" element={
+            <RoleRoute allowedRoles={['placement_officer']}>
+              <PlacementStudentsPage />
+            </RoleRoute>
+          } />
+          <Route path="/placement/students/:id" element={
+            <RoleRoute allowedRoles={['placement_officer']}>
+              <PlacementStudentDetailPage />
+            </RoleRoute>
+          } />
+          <Route path="/placement/reports" element={
+            <RoleRoute allowedRoles={['placement_officer']}>
+              <PlacementReportsPage />
             </RoleRoute>
           } />
 

@@ -8,6 +8,7 @@ export interface IUser extends IBaseDocument {
   role: Role;
   isVerified: boolean;
   lastLoginAt?: Date;
+  tenantId?: string;
 }
 
 const userSchema = new Schema<IUser>(
@@ -18,6 +19,7 @@ const userSchema = new Schema<IUser>(
     role: { type: String, enum: Object.values(Role), required: true },
     isVerified: { type: Boolean, default: false },
     lastLoginAt: { type: Date },
+    tenantId: { type: String, default: 'default', index: true },
   },
   {
     timestamps: true,

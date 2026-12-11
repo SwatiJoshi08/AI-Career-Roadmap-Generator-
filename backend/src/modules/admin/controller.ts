@@ -30,6 +30,18 @@ export const getDashboard = async (req: Request, res: Response) => {
       });
     }
 
+    if (req.user?.role === 'placement_officer') {
+      const { buildPlacementAnalyticsData } = await import('../placement/controller');
+      const { User } = await import('../../database/models/User');
+      const officer = await User.findById(userId).select('tenantId').lean();
+      const placementData = await buildPlacementAnalyticsData(officer?.tenantId || 'default');
+      return res.status(200).json({
+        data: placementData,
+        meta: getMeta(req),
+        error: null,
+      });
+    }
+
     const roadmaps = await Roadmap.find({ 
       userId: new mongoose.Types.ObjectId(userId),
       deletedAt: null 
