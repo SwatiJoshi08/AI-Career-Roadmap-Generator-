@@ -18,8 +18,11 @@ export const createProgress = async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) return errorResponse(res, 401, 'Unauthorized');
 
+    const flaggedForReview = Boolean(req.body.flaggedForReview);
     const progressData = { 
       ...req.body, 
+      flaggedForReview,
+      reviewStatus: flaggedForReview ? 'pending' : 'not_requested',
       note: req.body.note ? stripHtml(req.body.note) : undefined,
       evidenceUrl: req.body.evidenceUrl ? stripHtml(req.body.evidenceUrl) : undefined,
       fileName: req.body.fileName ? stripHtml(req.body.fileName) : undefined,
@@ -30,6 +33,7 @@ export const createProgress = async (req: Request, res: Response) => {
       createdBy: userId 
     };
     const progress = await ProgressUpdate.create(progressData);
+    console.log('[Progress] Saved ProgressUpdate evidenceUrl:', progress.evidenceUrl);
 
     if (progress.flaggedForReview) {
       const mentors = await User.find({ role: Role.CAREER_MENTOR }).select('_id');
@@ -78,9 +82,35 @@ export const getProgress = async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) return errorResponse(res, 401, 'Unauthorized');
 
-    const progress = await ProgressUpdate.find({ userId }).sort({ createdAt: -1 });
+    const progress = await ProgressUpdate.find({ userId })
+      .sort({ createdAt: -1 })
+      .populate('reviewedBy', 'email')
+      .lean();
+
+    const { MentorComment } = await import('../../database/models/MentorComment');
+    const updateIds = progress.map((p: any) => p._id);
+    const comments = await MentorComment.find({
+      targetId: { $in: updateIds },
+      targetModel: 'ProgressUpdate',
+    })
+      .sort({ createdAt: 1 })
+      .populate('mentorId', 'email')
+      .lean();
+
+    const commentMap = new Map<string, any[]>();
+    for (const c of comments) {
+      const key = c.targetId.toString();
+      if (!commentMap.has(key)) commentMap.set(key, []);
+      commentMap.get(key)!.push(c);
+    }
+
+    const enriched = progress.map((p: any) => ({
+      ...p,
+      comments: commentMap.get(p._id.toString()) || [],
+    }));
+
     return res.status(200).json({
-      data: progress,
+      data: enriched,
       meta: getMeta(req),
       error: null,
     });

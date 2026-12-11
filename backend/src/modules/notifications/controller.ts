@@ -43,6 +43,29 @@ export const getNotifications = async (req: Request, res: Response) => {
   }
 };
 
+// GET /notifications/unread-count
+export const getUnreadCount = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) return errorResponse(res, 401, 'Unauthorized');
+
+    const count = await Notification.countDocuments({
+      userId,
+      isRead: false,
+      deletedAt: null,
+    });
+
+    return res.status(200).json({
+      data: { count },
+      meta: getMeta(req),
+      error: null,
+    });
+  } catch (e) {
+    console.error('getUnreadCount error:', e);
+    return errorResponse(res, 500, 'Internal server error');
+  }
+};
+
 // PATCH /notifications/:id/read
 export const markAsRead = async (req: Request, res: Response) => {
   try {
@@ -76,13 +99,13 @@ export const markAllAsRead = async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) return errorResponse(res, 401, 'Unauthorized');
 
-    await Notification.updateMany(
-      { userId, isRead: false },
+    const result = await Notification.updateMany(
+      { userId, isRead: false, deletedAt: null },
       { isRead: true }
     );
 
     return res.status(200).json({
-      data: { success: true },
+      data: { modified: result.modifiedCount ?? 0 },
       meta: getMeta(req),
       error: null,
     });

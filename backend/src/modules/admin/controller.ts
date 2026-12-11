@@ -20,6 +20,16 @@ export const getDashboard = async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) return errorResponse(res, 401, 'Unauthorized');
 
+    if (req.user?.role === 'career_mentor') {
+      const { buildMentorDashboardData } = await import('../mentor-review/controller');
+      const mentorData = await buildMentorDashboardData();
+      return res.status(200).json({
+        data: mentorData,
+        meta: getMeta(req),
+        error: null,
+      });
+    }
+
     const roadmaps = await Roadmap.find({ 
       userId: new mongoose.Types.ObjectId(userId),
       deletedAt: null 

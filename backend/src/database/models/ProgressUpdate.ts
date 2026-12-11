@@ -12,6 +12,9 @@ export interface IProgressUpdate extends IBaseDocument {
   resourceType?: string;
   fileSize?: number;
   reviewedBy?: Types.ObjectId;
+  reviewedAt?: Date;
+  reviewFeedback?: string;
+  reviewStatus: 'pending' | 'approved' | 'changes_requested' | 'not_requested';
   flaggedForReview: boolean;
 }
 
@@ -28,6 +31,13 @@ const progressUpdateSchema = new Schema<IProgressUpdate>(
     resourceType: { type: String },
     fileSize: { type: Number },
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    reviewedAt: { type: Date },
+    reviewFeedback: { type: String },
+    reviewStatus: {
+      type: String,
+      enum: ['pending', 'approved', 'changes_requested', 'not_requested'],
+      default: 'not_requested',
+    },
     flaggedForReview: { type: Boolean, default: false },
   },
   { timestamps: true }
