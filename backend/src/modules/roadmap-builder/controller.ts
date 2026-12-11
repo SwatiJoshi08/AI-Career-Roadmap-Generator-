@@ -121,8 +121,40 @@ export const getRoadmapById = async (req: Request, res: Response) => {
       deletedAt: null 
     }).sort({ orderIndex: 1 }).lean();
 
+    const { ProgressUpdate } = await import('../../database/models/ProgressUpdate');
+    const { MentorComment } = await import('../../database/models/MentorComment');
+
+    const progressUpdatesRaw = await ProgressUpdate.find({ roadmapId: roadmap._id })
+      .sort({ createdAt: -1 })
+      .populate('reviewedBy', 'email')
+      .lean();
+
+    const updateIds = progressUpdatesRaw.map((u: any) => u._id);
+    const comments = await MentorComment.find({
+      targetId: { $in: updateIds },
+      targetModel: 'ProgressUpdate',
+    })
+      .sort({ createdAt: 1 })
+      .populate('mentorId', 'email')
+      .lean();
+
+    const commentMap = new Map<string, any[]>();
+    for (const c of comments) {
+      const key = c.targetId.toString();
+      if (!commentMap.has(key)) commentMap.set(key, []);
+      commentMap.get(key)!.push(c);
+    }
+
+    const progressUpdates = progressUpdatesRaw.map((u: any) => ({
+      ...u,
+      comments: commentMap.get(u._id.toString()) || [],
+    }));
+
     const milestones = milestonesRaw.map((m: any) => ({
       ...m,
+      progressUpdates: progressUpdates.filter(
+        (u: any) => u.milestoneId && u.milestoneId.toString() === m._id.toString()
+      ),
       resources: m.resources?.map((r: any) => ({
         url: r.linkStatus === 'verified' 
              ? r.url 
@@ -138,7 +170,8 @@ export const getRoadmapById = async (req: Request, res: Response) => {
     const meta = getMeta(req);
     return res.status(200).json(successResponse({
       ...roadmap,
-      milestones
+      milestones,
+      progressUpdates,
     }, meta));
   } catch (e) {
     console.error('getRoadmapById error:', e);

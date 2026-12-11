@@ -33,6 +33,9 @@ export const uploadFile = async (
         public_id: originalName.replace(/\.[^/.]+$/, ''), // strip extension for public_id
         filename_override: originalName,
         resource_type: 'auto',
+        type: 'upload',
+        access_mode: 'public',
+        // If PDFs return 401/blocked, enable "Allow delivery of PDF and ZIP files" in Cloudinary Settings > Security.
       },
       (error: any, result: any) => {
         if (error) {

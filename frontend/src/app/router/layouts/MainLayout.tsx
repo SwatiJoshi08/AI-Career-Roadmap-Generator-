@@ -13,18 +13,15 @@ export const MainLayout: React.FC = () => {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
-  const { data: notificationsData } = useQuery({
-    queryKey: ['notifications', 'unread-count'],
-    queryFn: () => notificationsApi.getNotifications({ isRead: false, limit: 1 }),
+  const { data: unreadData } = useQuery({
+    queryKey: ['unread-count'],
+    queryFn: () => notificationsApi.getUnreadCount(),
     enabled: !!currentUser,
     refetchInterval: 60000,
+    refetchIntervalInBackground: false,
   });
 
-  const unreadCount =
-    (notificationsData as any)?.meta?.pagination?.total ??
-    (notificationsData as any)?.pagination?.total ??
-    (notificationsData as any)?.data?.length ??
-    0;
+  const unreadCount: number = (unreadData as any)?.data?.count ?? 0;
 
   const handleLogout = () => {
     logout();
@@ -34,21 +31,37 @@ export const MainLayout: React.FC = () => {
   const getNavLinks = () => {
     if (!currentUser) return [];
     const role = currentUser.role;
-    const links: { name: string; href: string; icon: React.ComponentType<{ className?: string }> }[] = [];
-    links.push({ name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard });
-    if (role === 'student') {
-      links.push(
+    const roleLinks: Record<
+      string,
+      { name: string; href: string; icon: React.ComponentType<{ className?: string }> }[]
+    > = {
+      student: [
+        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
         { name: 'Goals', href: '/goals', icon: Target },
         { name: 'Skills', href: '/skills', icon: BookOpen },
         { name: 'Gap Analysis', href: '/gap-analysis', icon: Activity },
-        { name: 'Roadmap', href: '/roadmap', icon: MapIcon }
-      );
-    } else if (role === 'career_mentor') {
-      links.push({ name: 'Mentor Queue', href: '/mentor', icon: Users });
-    } else if (role === 'career_content_admin') {
-      links.push({ name: 'Admin Console', href: '/admin', icon: Settings });
-    }
-    return links;
+        { name: 'Roadmap', href: '/roadmap', icon: MapIcon },
+      ],
+      career_mentor: [
+        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { name: 'Review Queue', href: '/mentor/queue', icon: Users },
+        { name: 'My Students', href: '/mentor/students', icon: Users },
+        { name: 'Review History', href: '/mentor/history', icon: Users },
+        { name: 'Notifications', href: '/notifications', icon: Bell },
+      ],
+      career_content_admin: [
+        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+        { name: 'Admin Console', href: '/admin', icon: Settings },
+      ],
+    };
+
+    const links = roleLinks[role] || [{ name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard }];
+    const seen = new Set<string>();
+    return links.filter((link) => {
+      if (seen.has(link.href)) return false;
+      seen.add(link.href);
+      return true;
+    });
   };
 
   const navLinks = getNavLinks();

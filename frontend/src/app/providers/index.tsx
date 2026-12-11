@@ -6,8 +6,9 @@ import { ToastProvider } from '../../lib/ToastContext';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      staleTime: 30000,
       refetchOnWindowFocus: false,
+      retry: (count, err: any) => err?.response?.status !== 429 && count < 1,
     },
   },
 });

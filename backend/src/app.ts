@@ -55,6 +55,7 @@ app.use(express.json());
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: 'Too many authentication attempts, please try again after 15 minutes',
@@ -67,8 +68,16 @@ const authRateLimiter = rateLimit({
 
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: 'Too many requests'
+  max: config.NODE_ENV === 'production' ? 300 : 1000,
+  skip: (req: Request) => req.path === '/health',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many requests, please try again later.',
+  handler: (_req: Request, res: Response, _next: NextFunction, options) => {
+    res.status(429).json(
+      errorResponse('TOO_MANY_REQUESTS', options.message, null)
+    );
+  },
 });
 app.use('/api/', generalLimiter);
 

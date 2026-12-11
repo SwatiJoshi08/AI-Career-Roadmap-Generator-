@@ -9,6 +9,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { FileUploader, type UploadedFileResult } from '../components/ui/FileUploader';
+import { EvidencePreview } from '../components/ui/EvidencePreview';
 import { useToast } from '../lib/ToastContext';
 import { Map, CheckCircle, Clock } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -50,17 +51,25 @@ export const RoadmapPage: React.FC = () => {
   const onLogProgress = async (formData: any) => {
     if (!selectedId || !loggingProgressFor) return;
     try {
-      await progressApi.createProgress({
+      const evidenceUrl =
+        progressAttachment?.secureUrl ||
+        (progressAttachment as any)?.url ||
+        (progressAttachment as any)?.secure_url ||
+        formData.evidenceUrl ||
+        '';
+      const payload = {
         roadmapId: selectedId,
         milestoneId: loggingProgressFor,
         note: formData.note,
-        evidenceUrl: formData.evidenceUrl,
-        fileName: progressAttachment?.fileName,
-        publicId: progressAttachment?.publicId,
-        resourceType: progressAttachment?.resourceType,
-        fileSize: progressAttachment?.fileSize,
+        ...(evidenceUrl ? { evidenceUrl } : {}),
+        fileName: progressAttachment?.fileName || formData.fileName,
+        publicId: progressAttachment?.publicId || formData.publicId,
+        resourceType: progressAttachment?.resourceType || formData.resourceType,
+        fileSize: progressAttachment?.fileSize ?? formData.fileSize,
         flaggedForReview: formData.flaggedForReview,
-      });
+      };
+      console.log('[LogProgress] Submitting payload:', payload);
+      await progressApi.createProgress(payload);
       showToast('Progress logged successfully', 'success');
       setLoggingProgressFor(null);
       setProgressAttachment(null);
@@ -173,6 +182,60 @@ export const RoadmapPage: React.FC = () => {
                         <p className="text-xs text-gray-500 mt-2">Due: {new Date(milestone.dueDate).toLocaleDateString()}</p>
                       )}
 
+                      {(milestone.progressUpdates || []).length > 0 && (
+                        <div className="mt-4 space-y-2 border-t border-gray-100 pt-3">
+                          <h5 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                            Progress Updates &amp; Mentor Feedback
+                          </h5>
+                          {(milestone.progressUpdates || []).map((u: any) => (
+                            <div
+                              key={u._id}
+                              className={twMerge(
+                                clsx(
+                                  'rounded-lg p-3 border text-sm space-y-2',
+                                  u.reviewStatus === 'changes_requested'
+                                    ? 'bg-yellow-50 border-yellow-200'
+                                    : 'bg-gray-50 border-gray-200'
+                                )
+                              )}
+                            >
+                              <div className="flex justify-between items-center gap-2">
+                                <span className="text-gray-800">{u.note || 'Progress update'}</span>
+                                <Badge status={u.reviewStatus || 'not_requested'} />
+                              </div>
+                              {u.evidenceUrl && (
+                                <EvidencePreview
+                                  evidenceUrl={u.evidenceUrl}
+                                  fileName={u.fileName}
+                                  fileSize={u.fileSize}
+                                  resourceType={u.resourceType}
+                                  compact
+                                />
+                              )}
+                              {u.reviewFeedback && (
+                                <p className="text-xs text-gray-700 bg-white/80 rounded p-2 border border-gray-200">
+                                  <strong>Mentor ({u.reviewedBy?.email || 'Mentor'}):</strong> {u.reviewFeedback}
+                                  {u.reviewedAt && (
+                                    <span className="text-gray-400 ml-2">
+                                      ({new Date(u.reviewedAt).toLocaleDateString()})
+                                    </span>
+                                  )}
+                                </p>
+                              )}
+                              {u.reviewStatus === 'changes_requested' && !isCompleted && (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setLoggingProgressFor(milestone._id)}
+                                >
+                                  Submit updated progress
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       {roadmap.status === 'active' && !isCompleted && (
                         <div className="mt-4 pt-4 border-t border-gray-100">
                           {loggingProgressFor === milestone._id ? (
@@ -190,8 +253,18 @@ export const RoadmapPage: React.FC = () => {
                               <FileUploader
                                 label="Certificate or screenshot"
                                 onUploadSuccess={(result) => {
-                                  setProgressAttachment(result);
-                                  setValue('evidenceUrl', result.secureUrl);
+                                  const secureUrl =
+                                    result.secureUrl ||
+                                    (result as any).url ||
+                                    (result as any).secure_url ||
+                                    '';
+                                  const normalized = { ...result, secureUrl };
+                                  setProgressAttachment(normalized);
+                                  setValue('evidenceUrl', secureUrl, { shouldDirty: true, shouldValidate: false });
+                                  setValue('fileName', result.fileName, { shouldDirty: true, shouldValidate: false });
+                                  setValue('publicId', result.publicId, { shouldDirty: true, shouldValidate: false });
+                                  setValue('resourceType', result.resourceType, { shouldDirty: true, shouldValidate: false });
+                                  setValue('fileSize', result.fileSize, { shouldDirty: true, shouldValidate: false });
                                 }}
                                 onUploadError={(err: any) => showToast(err?.message || String(err), 'error')}
                               />

@@ -11,6 +11,13 @@ const startServer = async () => {
     // Connect to database
     await connectDB();
 
+    // Migration: ensure existing flagged ProgressUpdates have reviewStatus='pending'
+    const { ProgressUpdate } = await import('./database/models/ProgressUpdate');
+    await ProgressUpdate.updateMany(
+      { flaggedForReview: true, $or: [{ reviewStatus: { $exists: false } }, { reviewStatus: null }] },
+      { $set: { reviewStatus: 'pending' } }
+    );
+
     // Start workers
     const embeddingWorker = startEmbeddingWorker();
     require('./jobs/linkHealthWorker');

@@ -5,6 +5,7 @@ import { notificationsApi } from '../features/acrg/api/notifications.api';
 import { EmptyState } from '../components/ui/EmptyState';
 import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { Bell } from 'lucide-react';
+import { Button } from '../components/ui/Button';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -22,13 +23,16 @@ export const NotificationsPage: React.FC = () => {
       try {
         await notificationsApi.markAsRead(notification._id);
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        queryClient.invalidateQueries({ queryKey: ['unread-count'] });
       } catch (err) {
         console.error('Failed to mark as read', err);
       }
     }
     
     // Navigate based on type
-    if (notification.type === 'MENTOR_FEEDBACK') {
+    if (notification.type === 'mentor_review' && notification.relatedId) {
+      navigate(`/mentor/review/${notification.relatedId}`);
+    } else if (notification.type === 'mentor_review_result' || notification.type === 'MENTOR_FEEDBACK') {
       navigate('/roadmap');
     } else if (notification.type === 'GAP_ANALYSIS_COMPLETED') {
       navigate('/gap-analysis');
@@ -39,9 +43,23 @@ export const NotificationsPage: React.FC = () => {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center gap-3">
-        <Bell className="w-6 h-6 text-gray-800" />
-        <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Bell className="w-6 h-6 text-gray-800" />
+          <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
+        </div>
+        {notifications.some((n: any) => !n.isRead) && (
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              await notificationsApi.markAllAsRead();
+              queryClient.invalidateQueries({ queryKey: ['notifications'] });
+              queryClient.invalidateQueries({ queryKey: ['unread-count'] });
+            }}
+          >
+            Mark all as read
+          </Button>
+        )}
       </div>
 
       {isLoading && (

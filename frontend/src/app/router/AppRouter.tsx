@@ -18,6 +18,12 @@ import { GapAnalysisPage } from '../../pages/GapAnalysisPage';
 import { RoadmapPage } from '../../pages/RoadmapPage';
 import { NotificationsPage } from '../../pages/NotificationsPage';
 import { MentorPage } from '../../pages/MentorPage';
+import { MentorDashboardPage } from '../../pages/mentor/MentorDashboardPage';
+import { ReviewQueuePage } from '../../pages/mentor/ReviewQueuePage';
+import { ReviewDetailPage } from '../../pages/mentor/ReviewDetailPage';
+import { StudentsPage } from '../../pages/mentor/StudentsPage';
+import { StudentDetailPage } from '../../pages/mentor/StudentDetailPage';
+import { ReviewHistoryPage } from '../../pages/mentor/ReviewHistoryPage';
 import { AdminConsolePage } from '../../pages/admin/AdminConsolePage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -54,7 +60,32 @@ export const AppRouter = () => {
 
           <Route path="/mentor" element={
             <RoleRoute allowedRoles={['career_mentor']}>
-              <MentorPage />
+              <MentorDashboardPage />
+            </RoleRoute>
+          } />
+          <Route path="/mentor/queue" element={
+            <RoleRoute allowedRoles={['career_mentor']}>
+              <ReviewQueuePage />
+            </RoleRoute>
+          } />
+          <Route path="/mentor/review/:id" element={
+            <RoleRoute allowedRoles={['career_mentor']}>
+              <ReviewDetailPage />
+            </RoleRoute>
+          } />
+          <Route path="/mentor/students" element={
+            <RoleRoute allowedRoles={['career_mentor']}>
+              <StudentsPage />
+            </RoleRoute>
+          } />
+          <Route path="/mentor/students/:studentId" element={
+            <RoleRoute allowedRoles={['career_mentor']}>
+              <StudentDetailPage />
+            </RoleRoute>
+          } />
+          <Route path="/mentor/history" element={
+            <RoleRoute allowedRoles={['career_mentor']}>
+              <ReviewHistoryPage />
             </RoleRoute>
           } />
 
