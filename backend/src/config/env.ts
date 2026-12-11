@@ -34,6 +34,10 @@ const envSchema = z.object({
     required_error: 'GROQ_API_KEY is required',
   }),
   AI_MODEL: z.string().default('GROQ'),
+  AI_PROVIDER: z.enum(['ollama', 'gemini']).default('ollama'),
+  OLLAMA_BASE_URL: z.string().default('http://localhost:11434'),
+  OLLAMA_MODEL: z.string().default('llama3.2'),
+  AI_TIMEOUT_MS: z.coerce.number().default(120000),
   APP_ORIGIN: z.string({
     required_error: 'APP_ORIGIN is required',
   }),

@@ -88,6 +88,48 @@ app.use('/api/v1/acrg', careerProfileRoutes);
 // ✅ Career Goal Routes (now after specific routes)
 app.use('/api/v1/acrg', careerGoalRoutes);
 
+app.get('/api/v1/acrg/ai/health', async (_req: Request, res: Response, next: NextFunction) => {
+  const { authMiddleware } = await import('./auth/authMiddleware');
+  return authMiddleware(_req, res, async (err?: any) => {
+    if (err) return next(err);
+
+    const { config } = await import('./config/env');
+    const provider = config.AI_PROVIDER;
+    const model = provider === 'ollama' ? config.OLLAMA_MODEL : 'llama-3.3-70b-versatile';
+    let reachable = false;
+    let modelInstalled = false;
+
+    if (provider === 'ollama') {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const url = `${config.OLLAMA_BASE_URL.replace(/\/+$/, '')}/api/tags`;
+        const response = await fetch(url, { signal: controller.signal });
+        if (response.ok) {
+          reachable = true;
+          const data = (await response.json()) as { models?: Array<{ name?: string }> };
+          const models = data?.models || [];
+          modelInstalled = models.some(
+            (m) => m.name === model || m.name?.startsWith(`${model}:`)
+          );
+        }
+      } catch {
+        reachable = false;
+        modelInstalled = false;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    return res.status(200).json({
+      provider,
+      model,
+      reachable,
+      modelInstalled,
+    });
+  });
+});
+
 
 // Health Check
 app.get('/health', (_req: Request, res: Response) => {

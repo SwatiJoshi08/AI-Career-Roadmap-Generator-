@@ -5,7 +5,7 @@ import { CareerGoal } from '../database/models/CareerGoal';
 import { Skill } from '../database/models/Skill';
 import { CareerProfile } from '../database/models/CareerProfile';
 import { OnetOccupation } from '../database/models/OnetOccupation';
-import { generateCareerPathway } from '../integrations/ai/aiService';
+import { generateTwoStepPathway } from '../integrations/ai/aiService';
 import { generateFallbackPathway } from '../integrations/ai/aiFallback';
 import { config } from '../config/env';
 import { JobStatus, GoalPriority } from '../database/models/enums';
@@ -107,23 +107,43 @@ export const gapAnalysisWorker = new Worker(
       gapAnalysis.retrievedDocuments = allRetrieved.map(r => r.sourceId);
       gapAnalysis.retrievalScores = allRetrieved.map(r => r.score);
 
-      console.log('[Worker] Calling GROQ API...');
-      const result = await generateCareerPathway({ ...input, retrievedContext: retrievedContextText } as any);
-      console.log('[Worker] AI result received');
+      const modelLabel = config.AI_PROVIDER === 'ollama' ? config.OLLAMA_MODEL : 'llama-3.3-70b-versatile';
+      console.log(`[Worker] Calling AI provider=${config.AI_PROVIDER} model=${modelLabel}`);
+      const timelineMode = (job.data.timelineMode as 'fit_target_date' | 'ai_recommended') || 'ai_recommended';
+      const twoStep = await generateTwoStepPathway(
+        { ...input, retrievedContext: retrievedContextText } as any,
+        timelineMode
+      );
+      console.log(`[Worker] AI generation succeeded (provider=${config.AI_PROVIDER}, model=${twoStep.modelName})`);
 
-      gapAnalysis.aiResult = result.result as any;
+      gapAnalysis.aiResult = {
+        ...twoStep.result,
+        gapClassification: twoStep.gapClassification,
+        timelineStats: twoStep.timelineStats,
+        timelineMode: twoStep.timelineMode,
+        availableHoursPerWeek: input.availableHoursPerWeek,
+      } as any;
       gapAnalysis.aiGenerated = true;
       gapAnalysis.jobStatus = JobStatus.COMPLETED;
-      gapAnalysis.modelName = result.modelName;
-      gapAnalysis.promptVersion = result.promptVersion;
-      gapAnalysis.requestTimestamp = result.requestTimestamp;
-      gapAnalysis.responseTimestamp = result.responseTimestamp;
+      gapAnalysis.modelName = twoStep.modelName;
+      gapAnalysis.promptVersion = twoStep.promptVersion;
+      gapAnalysis.requestTimestamp = twoStep.requestTimestamp;
+      gapAnalysis.responseTimestamp = twoStep.responseTimestamp;
+
+      const skillsToLearn = twoStep.gapClassification.skills_to_learn ?? [];
+      if (skillsToLearn.length > 0) {
+        gapAnalysis.identifiedGaps = skillsToLearn.map((g) => ({
+          skillName: g.skill,
+          priority: g.priority as GoalPriority,
+          estimatedWeeks: Math.max(1, Math.round(twoStep.result.totalWeeks / Math.max(1, skillsToLearn.length))),
+        }));
+      }
 
       await gapAnalysis.save();
       return { success: true, aiGenerated: true };
 
     } catch (error: any) {
-      console.error('[Worker] Error occurred:', error.message);
+      console.log(`[Worker] AI failed, using fallback: ${error.message}`);
       // Always use fallback on any error
       const fallbackResult = generateFallbackPathway(gapAnalysis.identifiedGaps);
       gapAnalysis.aiResult = fallbackResult as any;
@@ -137,7 +157,8 @@ export const gapAnalysisWorker = new Worker(
   },
   {
     connection: redis as any,
-    concurrency: 2
+    concurrency: 1,
+    lockDuration: 300000,
   }
 );
 
