@@ -20,7 +20,9 @@ const roadmapMilestoneSchema = new Schema<IRoadmapMilestone>(
     dueDate: { type: Date },
     completedAt: { type: Date },
     resources: [{
-      url: { type: String, required: true },
+      title: { type: String, default: 'Resource' },
+      url: { type: String, default: '' },
+      type: { type: String, default: 'link' },
       linkStatus: { type: String, enum: ['unverified', 'verified', 'broken'], default: 'unverified' },
       lastCheckedAt: { type: Date, default: null },
       fallbackUrl: { type: String, default: null }
